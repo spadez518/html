@@ -1,0 +1,435 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>网上订餐点单系统 · Demo</title>
+<style>
+  :root{
+    --bg:#0b0f19;
+    --card:#111827;
+    --muted:#9CA3AF;
+    --text:#E5E7EB;
+    --accent:#22d3ee;
+    --accent-2:#60a5fa;
+    --ok:#34d399;
+    --warn:#fbbf24;
+    --danger:#f87171;
+    --border:#1f2937;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:linear-gradient(180deg,#0b0f19,#0b0f19 60%,#0b0f19);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Inter,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;}
+  header{position:sticky;top:0;z-index:10;background:rgba(11,15,25,.7);backdrop-filter: blur(8px);border-bottom:1px solid var(--border);}
+  .container{max-width:1100px;margin:0 auto;padding:16px;}
+  .row{display:flex;gap:16px;flex-wrap:wrap}
+  h1{font-size:22px;margin:0}
+  .pill{display:inline-flex;align-items:center;gap:8px;background:var(--card);border:1px solid var(--border);padding:8px;border-radius:999px}
+  button,.btn{cursor:pointer;border:1px solid var(--border);background:#111827;color:var(--text);padding:10px 14px;border-radius:12px;transition:.2s}
+  button:hover,.btn:hover{transform:translateY(-1px);border-color:#334155}
+  .btn-primary{background:linear-gradient(90deg,var(--accent),var(--accent-2));color:#0b0f19;border:0}
+  .btn-ghost{background:#0b0f19}
+  .card{background:linear-gradient(180deg,#0b0f19 0%,#0b0f19 50%,#0b0f19 100%);border:1px solid var(--border);border-radius:16px;padding:16px}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:14px}
+  .item{background:var(--card);border:1px solid var(--border);border-radius:16px;padding:12px;display:flex;flex-direction:column;gap:8px}
+  .item h4{margin:0;font-size:16px}
+  .muted{color:var(--muted)}
+  .price{font-weight:700}
+  .tag{font-size:12px;padding:2px 8px;border-radius:999px;border:1px solid var(--border);color:var(--muted)}
+  .ok{color:var(--ok)} .warn{color:var(--warn)} .danger{color:var(--danger)}
+  .section-title{display:flex;align-items:center;justify-content:space-between;margin:8px 0 12px}
+  .cart{min-width:280px;max-width:340px}
+  input,select{background:#0b0f19;color:var(--text);border:1px solid var(--border);padding:8px 10px;border-radius:10px}
+  input[type="number"]{width:100px}
+  table{width:100%;border-collapse:collapse}
+  th,td{padding:10px;border-bottom:1px solid var(--border);text-align:left}
+  .status{padding:4px 10px;border-radius:999px;border:1px solid var(--border);font-size:12px}
+  .status.pending{border-color:var(--warn);color:var(--warn)}
+  .status.cooking{border-color:#60a5fa;color:#60a5fa}
+  .status.done{border-color:var(--ok);color:var(--ok)}
+  .status.cancel{border-color:var(--danger);color:var(--danger)}
+  .flex{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+  .right{margin-left:auto}
+  .hidden{display:none!important}
+  .footer{margin:32px 0;color:var(--muted);font-size:12px;text-align:center}
+  .kbd{font-family:ui-monospace, SFMono-Regular,Menlo,Monaco,Consolas,"Liberation Mono","Courier New",monospace;border:1px solid var(--border);padding:2px 6px;border-radius:6px;background:#0b0f19;color:#94a3b8}
+  .danger-btn{border-color:#7f1d1d;background:#1f2937}
+  .danger-btn:hover{border-color:#ef4444}
+  .inline-form{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+</style>
+</head>
+<body>
+<header>
+  <div class="container row" style="align-items:center;justify-content:space-between;">
+    <div class="row" style="align-items:center">
+      <h1>🍱 网上订餐点单系统 · Demo</h1>
+      <span class="pill"><span>身份</span>
+        <select id="roleSelect" aria-label="选择身份">
+          <option value="customer">普通用户</option>
+          <option value="merchant">商家</option>
+        </select>
+      </span>
+    </div>
+    <div class="flex">
+      <button class="btn" id="resetDataBtn" title="清空并恢复示例数据">恢复示例数据</button>
+      <span class="muted">本地演示 · 数据保存在浏览器 LocalStorage</span>
+    </div>
+  </div>
+</header>
+
+<main class="container">
+  <!-- Customer View -->
+  <section id="customerView">
+    <div class="row">
+      <div class="card" style="flex:1;min-width:320px;">
+        <div class="section-title">
+          <h2 style="margin:0">菜单</h2>
+          <div class="flex">
+            <input id="searchInput" placeholder="搜索菜名…" />
+            <select id="categoryFilter">
+              <option value="">全部分类</option>
+            </select>
+          </div>
+        </div>
+        <div id="menuGrid" class="grid"></div>
+      </div>
+      <aside class="card cart">
+        <div class="section-title">
+          <h2 style="margin:0">购物车</h2>
+          <button class="btn-ghost" id="clearCartBtn">清空</button>
+        </div>
+        <div id="cartItems"></div>
+        <hr style="border-color:var(--border)">
+        <div class="flex" style="justify-content:space-between">
+          <div>合计：<b id="cartTotal">¥0.00</b></div>
+          <button class="btn-primary" id="checkoutBtn">提交订单</button>
+        </div>
+      </aside>
+    </div>
+
+    <div class="card" style="margin-top:16px">
+      <div class="section-title">
+        <h2 style="margin:0">我的订单</h2>
+        <div class="muted">状态流转：<span class="kbd">待接单</span> → <span class="kbd">制作中</span> → <span class="kbd">已完成</span> / <span class="kbd">已取消</span></div>
+      </div>
+      <div id="customerOrders"></div>
+    </div>
+  </section>
+
+  <!-- Merchant View -->
+  <section id="merchantView" class="hidden">
+    <div class="card">
+      <div class="section-title">
+        <h2 style="margin:0">新订单</h2>
+        <div class="muted">操作：接单→制作中→已完成/已取消</div>
+      </div>
+      <div id="merchantOrders"></div>
+    </div>
+
+    <div class="row" style="margin-top:16px">
+      <div class="card" style="flex:1;min-width:300px">
+        <div class="section-title">
+          <h2 style="margin:0">菜品管理</h2>
+          <button id="addDishBtn">新增菜品</button>
+        </div>
+        <div id="dishTable"></div>
+      </div>
+      <div class="card" style="flex:1;min-width:300px">
+        <h3 style="margin-top:0">新增/编辑菜品</h3>
+        <form id="dishForm" class="inline-form">
+          <input type="hidden" id="dishId" />
+          <input id="dishName" placeholder="菜名" required />
+          <input id="dishPrice" type="number" step="0.01" placeholder="价格(¥)" required />
+          <input id="dishCategory" placeholder="分类" required />
+          <label class="flex" style="gap:6px;">
+            <input id="dishAvailable" type="checkbox" checked /> 可售
+          </label>
+          <button class="btn-primary" type="submit">保存</button>
+          <button class="btn danger-btn" type="button" id="deleteDishBtn">删除</button>
+        </form>
+        <p class="muted">提示：选择左侧表格中的菜品后可编辑；或点“新增菜品”。</p>
+      </div>
+    </div>
+  </section>
+</main>
+
+<div class="footer">© Demo for course practice · 纯前端示例，无真实支付与账号系统</div>
+
+<script>
+/** --------------------- 数据层（LocalStorage） --------------------- **/
+const LS_KEY = "food_demo_v1";
+const seedData = {
+  dishes: [
+    {id:"d1", name:"番茄炒蛋", price:12.0, category:"家常菜", available:true},
+    {id:"d2", name:"宫保鸡丁", price:24.0, category:"热菜", available:true},
+    {id:"d3", name:"米饭", price:2.0, category:"主食", available:true},
+    {id:"d4", name:"酸辣土豆丝", price:10.0, category:"素菜", available:true},
+    {id:"d5", name:"可乐", price:5.0, category:"饮料", available:true},
+    {id:"d6", name:"红烧肉", price:32.0, category:"热菜", available:false}
+  ],
+  orders: [], // {id, items:[{dishId, name, price, qty}], total, status, createdAt}
+  cart: []    // {dishId, qty}
+};
+
+function loadDB(){
+  const raw = localStorage.getItem(LS_KEY);
+  if(!raw){ localStorage.setItem(LS_KEY, JSON.stringify(seedData)); return structuredClone(seedData); }
+  try{ return JSON.parse(raw); }catch(e){ console.warn("DB parse error, reset.", e); localStorage.setItem(LS_KEY, JSON.stringify(seedData)); return structuredClone(seedData); }
+}
+function saveDB(db){ localStorage.setItem(LS_KEY, JSON.stringify(db)); }
+let db = loadDB();
+
+/** --------------- 工具函数 --------------- **/
+const fmt = n => "¥" + (Math.round(n*100)/100).toFixed(2);
+const uid = () => Math.random().toString(36).slice(2,10);
+function groupBy(arr, key){ return arr.reduce((m,x)=>((m[x[key]]??=[]).push(x),m),{}); }
+
+/** --------------------- 业务：菜单与购物车 --------------------- **/
+function getMenu({q="",cat=""}={}){
+  const kw = q.trim().toLowerCase();
+  return db.dishes.filter(d => (d.available || role==='merchant'))
+                  .filter(d => !cat || d.category===cat)
+                  .filter(d => !kw || d.name.toLowerCase().includes(kw));
+}
+function addToCart(dishId,qty=1){
+  const item = db.cart.find(x=>x.dishId===dishId);
+  if(item) item.qty += qty; else db.cart.push({dishId, qty});
+  saveDB(db); renderCart();
+}
+function updateCart(dishId, qty){
+  if(qty<=0) db.cart = db.cart.filter(x=>x.dishId!==dishId);
+  else{ const it = db.cart.find(x=>x.dishId===dishId); if(it) it.qty = qty; }
+  saveDB(db); renderCart();
+}
+function clearCart(){ db.cart = []; saveDB(db); renderCart(); }
+
+/** --------------------- 下单与订单 --------------------- **/
+function placeOrder(){
+  if(db.cart.length===0){ alert("购物车为空"); return; }
+  const items = db.cart.map(c=>{
+    const d = db.dishes.find(x=>x.id===c.dishId);
+    return {dishId:d.id,name:d.name,price:d.price,qty:c.qty};
+  });
+  const total = items.reduce((s,x)=>s+x.price*x.qty,0);
+  const order = {id:"O"+uid(), items, total, status:"待接单", createdAt: new Date().toISOString()};
+  db.orders.unshift(order);
+  db.cart = [];
+  saveDB(db);
+  renderCart(); renderCustomerOrders(); renderMerchantOrders();
+  alert("下单成功！订单号："+order.id);
+}
+function updateOrderStatus(orderId, status){
+  const o = db.orders.find(o=>o.id===orderId);
+  if(!o) return;
+  o.status = status;
+  saveDB(db);
+  renderCustomerOrders(); renderMerchantOrders();
+}
+
+/** --------------------- 菜品管理（商家） --------------------- **/
+function upsertDish(dish){
+  const i = db.dishes.findIndex(x=>x.id===dish.id);
+  if(i>=0) db.dishes[i]=dish; else db.dishes.push(dish);
+  saveDB(db); renderMenu(); renderDishTable(); fillCategoryFilter();
+}
+function deleteDish(id){
+  db.dishes = db.dishes.filter(d=>d.id!==id);
+  db.cart = db.cart.filter(c=>c.dishId!==id);
+  db.orders.forEach(o=> o.items = o.items.filter(i=>i.dishId!==id));
+  saveDB(db); renderAll();
+}
+
+/** --------------------- 渲染：客户侧 --------------------- **/
+let role = 'customer';
+const roleSelect = document.getElementById('roleSelect');
+const searchInput = document.getElementById('searchInput');
+const categoryFilter = document.getElementById('categoryFilter');
+const menuGrid = document.getElementById('menuGrid');
+const cartItems = document.getElementById('cartItems');
+const cartTotal = document.getElementById('cartTotal');
+
+function renderMenu(){
+  const list = getMenu({q:searchInput.value,cat:categoryFilter.value});
+  menuGrid.innerHTML = list.map(d => `
+    <div class="item">
+      <div class="flex" style="justify-content:space-between">
+        <h4>${d.name}</h4>
+        ${d.available ? `<span class="tag">可售</span>` : `<span class="tag danger">下架</span>`}
+      </div>
+      <div class="muted">分类：${d.category}</div>
+      <div class="flex" style="justify-content:space-between;align-items:center">
+        <div class="price">${fmt(d.price)}</div>
+        <div class="flex">
+          <button onclick="addToCart('${d.id}',1)">加入</button>
+          <button class="btn-ghost" onclick="addToCart('${d.id}',3)">+3</button>
+        </div>
+      </div>
+    </div>
+  `).join('') || `<div class="muted">暂无菜品</div>`;
+}
+
+function renderCart(){
+  const rows = db.cart.map(c=>{
+    const d = db.dishes.find(x=>x.id===c.dishId) || {name:"已删除",price:0};
+    return `<div class="flex" style="justify-content:space-between;align-items:center;margin:6px 0">
+      <div>${d.name} × 
+        <input type="number" min="0" value="${c.qty}" onchange="updateCart('${c.dishId}', parseInt(this.value||0))" style="width:70px" />
+      </div>
+      <div>${fmt(d.price*c.qty)}</div>
+    </div>`;
+  }).join('');
+  cartItems.innerHTML = rows || `<div class="muted">空空如也</div>`;
+  const total = db.cart.reduce((s,c)=>{
+    const d = db.dishes.find(x=>x.id===c.dishId); return s + (d?d.price:0)*c.qty;
+  },0);
+  cartTotal.textContent = fmt(total);
+}
+
+function renderCustomerOrders(){
+  const wrap = document.getElementById('customerOrders');
+  if(db.orders.length===0){ wrap.innerHTML = `<div class="muted">暂无订单</div>`; return; }
+  wrap.innerHTML = `
+    <table>
+      <thead><tr><th>订单号</th><th>明细</th><th>金额</th><th>状态</th><th>下单时间</th></tr></thead>
+      <tbody>
+        ${db.orders.map(o => `
+          <tr>
+            <td>${o.id}</td>
+            <td>${o.items.map(i=>`${i.name}×${i.qty}`).join("，")}</td>
+            <td>${fmt(o.total)}</td>
+            <td><span class="status ${statusClass(o.status)}">${o.status}</span></td>
+            <td>${new Date(o.createdAt).toLocaleString()}</td>
+          </tr>
+        `).join('')}
+      </tbody>
+    </table>
+  `;
+}
+
+/** --------------------- 渲染：商家侧 --------------------- **/
+function statusClass(s){
+  if(s==="待接单") return "pending";
+  if(s==="制作中") return "cooking";
+  if(s==="已完成") return "done";
+  if(s==="已取消") return "cancel";
+  return "";
+}
+
+function renderMerchantOrders(){
+  const wrap = document.getElementById('merchantOrders');
+  if(db.orders.length===0){ wrap.innerHTML = `<div class="muted">暂无订单</div>`; return; }
+  wrap.innerHTML = `
+    <table>
+      <thead><tr><th>订单号</th><th>明细</th><th>金额</th><th>状态</th><th>操作</th></tr></thead>
+      <tbody>
+        ${db.orders.map(o => `
+          <tr>
+            <td>${o.id}</td>
+            <td>${o.items.map(i=>`${i.name}×${i.qty}`).join("，")}</td>
+            <td>${fmt(o.total)}</td>
+            <td><span class="status ${statusClass(o.status)}">${o.status}</span></td>
+            <td class="flex">
+              <button onclick="updateOrderStatus('${o.id}','待接单')">标记待接单</button>
+              <button onclick="updateOrderStatus('${o.id}','制作中')">制作中</button>
+              <button class="btn" onclick="updateOrderStatus('${o.id}','已完成')">完成</button>
+              <button class="btn danger-btn" onclick="updateOrderStatus('${o.id}','已取消')">取消</button>
+            </td>
+          </tr>
+        `).join('')}
+      </tbody>
+    </table>
+  `;
+}
+
+function renderDishTable(){
+  const wrap = document.getElementById('dishTable');
+  if(db.dishes.length===0){ wrap.innerHTML = `<div class="muted">暂无菜品</div>`; return; }
+  wrap.innerHTML = `
+    <table>
+      <thead><tr><th>菜名</th><th>价格</th><th>分类</th><th>可售</th><th>选择</th></tr></thead>
+      <tbody>
+        ${db.dishes.map(d => `
+          <tr>
+            <td>${d.name}</td>
+            <td>${fmt(d.price)}</td>
+            <td>${d.category}</td>
+            <td>${d.available? "是":"否"}</td>
+            <td><button onclick='selectDish("${d.id}")'>编辑</button></td>
+          </tr>
+        `).join('')}
+      </tbody>
+    </table>
+  `;
+}
+
+function selectDish(id){
+  const d = db.dishes.find(x=>x.id===id);
+  if(!d) return;
+  document.getElementById("dishId").value = d.id;
+  document.getElementById("dishName").value = d.name;
+  document.getElementById("dishPrice").value = d.price;
+  document.getElementById("dishCategory").value = d.category;
+  document.getElementById("dishAvailable").checked = !!d.available;
+}
+
+function fillCategoryFilter(){
+  const cats = Object.keys(groupBy(db.dishes,'category')).sort();
+  categoryFilter.innerHTML = '<option value="">全部分类</option>' + cats.map(c=>`<option>${c}</option>`).join('');
+}
+
+/** --------------------- 事件绑定 --------------------- **/
+document.getElementById('checkoutBtn').addEventListener('click', placeOrder);
+document.getElementById('clearCartBtn').addEventListener('click', clearCart);
+document.getElementById('addDishBtn').addEventListener('click', ()=>{
+  document.getElementById("dishId").value = "";
+  document.getElementById("dishName").value = "";
+  document.getElementById("dishPrice").value = "";
+  document.getElementById("dishCategory").value = "";
+  document.getElementById("dishAvailable").checked = true;
+  document.getElementById("dishName").focus();
+});
+document.getElementById('dishForm').addEventListener('submit', (e)=>{
+  e.preventDefault();
+  const id = document.getElementById("dishId").value || ("d"+uid());
+  const dish = {
+    id,
+    name: document.getElementById("dishName").value.trim(),
+    price: parseFloat(document.getElementById("dishPrice").value||"0"),
+    category: document.getElementById("dishCategory").value.trim() || "未分类",
+    available: document.getElementById("dishAvailable").checked
+  };
+  if(!dish.name || !isFinite(dish.price)){ alert("请填写有效菜名与价格"); return; }
+  upsertDish(dish);
+  alert("保存成功");
+});
+document.getElementById('deleteDishBtn').addEventListener('click', ()=>{
+  const id = document.getElementById("dishId").value;
+  if(!id){ alert("请先选择需要删除的菜品"); return; }
+  if(confirm("确认删除该菜品？")){ deleteDish(id); document.getElementById("dishForm").reset(); }
+});
+document.getElementById('resetDataBtn').addEventListener('click', ()=>{
+  if(confirm("将清空数据并恢复示例，确定吗？")){
+    localStorage.removeItem(LS_KEY); db = loadDB(); renderAll();
+  }
+});
+searchInput.addEventListener('input', renderMenu);
+categoryFilter.addEventListener('change', renderMenu);
+roleSelect.addEventListener('change', ()=>{
+  role = roleSelect.value;
+  document.getElementById('customerView').classList.toggle('hidden', role!=='customer');
+  document.getElementById('merchantView').classList.toggle('hidden', role!=='merchant');
+  renderAll();
+});
+
+/** --------------------- 初始渲染 --------------------- **/
+function renderAll(){
+  fillCategoryFilter();
+  renderMenu();
+  renderCart();
+  renderCustomerOrders();
+  renderMerchantOrders();
+  renderDishTable();
+}
+renderAll();
+</script>
+</body>
+</html>
